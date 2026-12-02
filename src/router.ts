@@ -1,0 +1,26 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+import { authReady, session } from './lib/auth.ts'
+
+export const router = createRouter({
+  history: createWebHashHistory(),
+  scrollBehavior: () => ({ top: 0 }),
+  routes: [
+    { path: '/', redirect: '/questions' },
+    { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
+    { path: '/questions', name: 'questions', component: () => import('./views/QuestionsView.vue') },
+    { path: '/questions/new', name: 'new', component: () => import('./views/QuestionEditorView.vue') },
+    { path: '/questions/:id', name: 'question', component: () => import('./views/QuestionDetailView.vue') },
+    { path: '/questions/:id/edit', name: 'edit', component: () => import('./views/QuestionEditorView.vue') },
+    { path: '/:pathMatch(.*)*', redirect: '/questions' },
+  ],
+})
+
+router.beforeEach(async (to) => {
+  await authReady
+  if (!session.value && to.name !== 'login') return { name: 'login', query: { next: to.fullPath } }
+  if (session.value && to.name === 'login') {
+    const next = to.query.next
+    if (typeof next === 'string' && /^\/questions(?:\/|$)/.test(next)) return next
+    return { name: 'questions' }
+  }
+})

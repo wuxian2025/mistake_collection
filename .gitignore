@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+android/local.properties
+*.apk
+*.tsbuildinfo
+.DS_Store
+
+*.jks
+*.keystore
