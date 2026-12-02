@@ -6,9 +6,9 @@
     "@capacitor/core": "^9.0.0",
     "@earendil-works/pi-agent-core": "1.7.0",
     "@earendil-works/pi-ai": "1.7.0",
-    "@supabase/supabase-js": "^2.120.0",
     "cropperjs": "^2.3.1",
     "ipaddr.js": "2.3.0",
+    "mysql2": "^3.26.0",
     "undici": "7.30.2",
     "vue": "^3.5.46",
     "vue-router": "^4.6.5"
@@ -22,7 +22,7 @@
     "vue-tsc": "^3.3.14"
   },
   "name": "mistake-collection",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "engines": {
     "node": ">=24 <25"
@@ -34,7 +34,9 @@
     "test:integration": "node --test tests/*.integration.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "dev:ai": "node server/dev-ai.ts"
+    "start": "node server/start.ts",
+    "db:init": "node server/manage.ts init",
+    "user:add": "node server/manage.ts user"
   },
   "private": true
 }

@@ -1,4 +1,0 @@
-{
-  "framework": "vite",
-  "functions": { "api/ai.ts": { "maxDuration": 60 } }
-}

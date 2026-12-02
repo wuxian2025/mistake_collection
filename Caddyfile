@@ -1,0 +1,7 @@
+{$APP_DOMAIN} {
+    request_body {
+        max_size 17MiB
+    }
+    encode zstd gzip
+    reverse_proxy app:5175
+}

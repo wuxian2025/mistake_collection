@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { session } from './lib/auth.ts'
-import { client } from './lib/supabase.ts'
+import { session, signOut as logout } from './lib/auth.ts'
 import { errorText } from './lib/questions.ts'
 
 const signingOut = ref(false)
@@ -11,8 +10,7 @@ async function signOut() {
   signingOut.value = true
   error.value = ''
   try {
-    const { error: failure } = await client().auth.signOut({ scope: 'local' })
-    if (failure) throw failure
+    await logout()
   } catch (failure) {
     error.value = errorText(failure)
   } finally {

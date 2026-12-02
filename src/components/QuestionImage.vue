@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { client } from '../lib/supabase.ts'
-import { imagesBucket } from '../lib/questions.ts'
+import { downloadImage } from '../lib/questions.ts'
 
 const props = defineProps<{ path: string; label: string; thumbnail?: boolean }>()
 const frame = ref<HTMLElement>()
@@ -38,9 +37,8 @@ watch([() => props.path, visible, retry], async ([path, show], _, onCleanup) => 
     if (url.value) URL.revokeObjectURL(url.value)
   })
   try {
-    const { data, error } = await client().storage.from(imagesBucket).download(path, {}, { signal: controller.signal })
-    if (error || !data) throw error
-    if (!disposed) url.value = URL.createObjectURL(data)
+    const image = await downloadImage(path, controller.signal)
+    if (!disposed) url.value = URL.createObjectURL(image)
   } catch {
     if (!disposed) failed.value = true
   }

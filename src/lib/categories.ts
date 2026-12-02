@@ -1,22 +1,12 @@
-import { client } from './supabase.ts'
+import { postJson } from './api.ts'
+import { authJson } from './auth.ts'
 
 export type Category = { id: string; parent_id: string | null; name: string }
 
-export async function listCategories() {
-  const categories: Category[] = []
-  const batch = 500
-  for (let offset = 0; ; offset += batch) {
-    const { data, error } = await client().from('categories').select('id, parent_id, name')
-      .order('name').order('id').range(offset, offset + batch - 1)
-    if (error) throw error
-    categories.push(...data)
-    if (data.length < batch) return categories
-  }
-}
+export const listCategories = () => authJson<Category[]>('/categories')
 
 export async function changeCategory(target: string | null, parent: string | null, label: string, remove = false) {
-  const { error } = await client().rpc('change_category', { target, parent, label, remove })
-  if (error) throw error
+  await authJson('/categories', postJson({ target, parent, label, remove }))
 }
 
 export function categoryTrail(categories: Category[], id: string | null) {
