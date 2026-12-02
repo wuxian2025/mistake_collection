@@ -2,8 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import QuestionImage from '../components/QuestionImage.vue'
+import QuestionSolution from '../components/QuestionSolution.vue'
+import { categoryTrail, listCategories } from '../lib/categories.ts'
+import type { Category } from '../lib/categories.ts'
 import { deleteQuestion, errorText, getQuestion } from '../lib/questions.ts'
-import { questionTitle } from '../lib/questionModel.ts'
+import { questionStatus, questionTitle, statusLabels } from '../lib/questionModel.ts'
 import type { Question } from '../lib/questionModel.ts'
 
 const route = useRoute()
@@ -14,19 +17,26 @@ const busy = ref(true)
 const deleting = ref(false)
 const error = ref('')
 const confirmation = ref<HTMLDialogElement>()
-const hasAnswer = computed(() => Boolean(question.value?.answer_text.trim() || question.value?.answer_image_path))
-const fields = computed(() => question.value ? [
-  { name: '参考答案', ai: question.value.answer_ai, text: question.value.answer_text, path: question.value.answer_image_path, label: '答案图' },
-  { name: '解题解析', ai: question.value.explanation_ai, text: question.value.explanation_text, path: question.value.explanation_image_path, label: '解析图' },
-  { name: '我的错答', text: question.value.wrong_answer },
-  { name: '错因', text: question.value.mistake_reason },
-] : [])
+const categories = ref<Category[]>([])
+const categoryError = ref(false)
+const categoryPath = computed(() => categoryTrail(categories.value, question.value?.category_id ?? null).map((item) => item.name).join(' › '))
+const status = computed(() => question.value ? questionStatus(question.value) : 'missing')
+
+async function loadCategories() {
+  categoryError.value = false
+  try {
+    categories.value = await listCategories()
+  } catch {
+    categoryError.value = true
+  }
+}
 
 async function load() {
   busy.value = true
   error.value = ''
   try {
     question.value = await getQuestion(id)
+    if (question.value?.category_id) await loadCategories()
   } catch (failure) {
     error.value = errorText(failure)
   } finally {
@@ -57,10 +67,18 @@ onMounted(load)
     <p v-if="busy" class="panel empty" role="status">正在加载错题…</p>
     <template v-else-if="question">
       <div class="page-heading row between wrap">
-        <div class="heading-copy"><span class="badge" :class="{ complete: hasAnswer }">{{ hasAnswer ? '已补答案' : '待补答案' }}</span><h1>{{ questionTitle(question.title, question.body) }}</h1></div>
+        <div class="heading-copy">
+          <span class="badge" :class="{ complete: status !== 'missing' }">{{ statusLabels[status] }}</span>
+          <h1>{{ questionTitle(question.title, question.body) }}</h1>
+          <p class="small muted multiline">{{ question.category_id ? categoryPath || '分类路径暂不可用' : '未分类' }}</p>
+          <button v-if="categoryError" class="button quiet" type="button" @click="loadCategories">重试加载分类</button>
+          <p v-if="question.tags.length" class="small muted multiline">{{ question.tags.map(tag => '#' + tag).join('　') }}</p>
+          <p v-if="question.review_due_on" class="small muted">下次复习：{{ question.review_due_on }} · 连续答对 {{ question.review_streak }} 次</p>
+        </div>
         <div class="row">
           <button class="button quiet" type="button" @click="load">刷新</button>
-          <RouterLink class="button primary" :to="{ name: 'edit', params: { id } }">编辑</RouterLink>
+          <RouterLink v-if="status !== 'missing'" class="button primary" :to="{ name: 'practice', params: { id } }">重做</RouterLink>
+          <RouterLink class="button secondary" :to="{ name: 'edit', params: { id } }">编辑</RouterLink>
         </div>
       </div>
       <div class="panel detail-stack">
@@ -70,12 +88,7 @@ onMounted(load)
           <QuestionImage v-if="question.question_image_path" :path="question.question_image_path" label="题图" />
           <p v-if="question.source" class="muted small">来源 · {{ question.source }}</p>
         </section>
-        <section v-for="field in fields" :key="field.name">
-          <h2>{{ field.name }} <span v-if="field.ai" class="badge complete">AI 辅助</span></h2>
-          <p v-if="field.text" class="multiline">{{ field.text }}</p>
-          <QuestionImage v-if="field.path && field.label" :path="field.path" :label="field.label" />
-          <p v-if="!field.text && !field.path" class="muted">尚未填写</p>
-        </section>
+        <QuestionSolution :question="question" />
       </div>
       <div class="row end dialog-actions"><button class="button danger quiet" type="button" @click="confirmation?.showModal()">删除错题</button></div>
     </template>

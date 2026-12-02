@@ -2,12 +2,15 @@
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import AiDraftPanel from '../components/AiDraftPanel.vue'
+import CategoryPicker from '../components/CategoryPicker.vue'
 import ImageInput from '../components/ImageInput.vue'
 import { session } from '../lib/auth.ts'
-import { imageColumn, questionFields } from '../lib/questionModel.ts'
+import { categoryTrail, listCategories } from '../lib/categories.ts'
+import type { Category } from '../lib/categories.ts'
+import { imageColumn, parseTags, questionFields } from '../lib/questionModel.ts'
 import type { ImageSlot, Question } from '../lib/questionModel.ts'
 import { mediaBlob, onAndroid, restoredImage } from '../lib/questionImages.ts'
-import { errorText, getQuestion, prepareWrite, saveQuestion, StaleQuestion, UnconfirmedSave } from '../lib/questions.ts'
+import { errorText, getQuestion, MissingCategory, prepareWrite, saveQuestion, StaleQuestion, UnconfirmedSave } from '../lib/questions.ts'
 import type { NewImages, QuestionWrite } from '../lib/questions.ts'
 
 const route = useRoute()
@@ -18,6 +21,10 @@ const owner = session.value!.user.id
 const path = route.path
 const base = shallowRef<Question | null>(null)
 const fields = reactive(questionFields())
+const categories = ref<Category[]>([])
+const categoriesReady = ref(false)
+const categoryError = ref('')
+const tagsInput = ref('')
 const images = reactive<NewImages>({})
 const pendingWrite = shallowRef<QuestionWrite>()
 const restored = shallowRef<{ slot: ImageSlot; image: Blob }>()
@@ -31,7 +38,18 @@ const stale = ref(false)
 const comparison = shallowRef<Question | null>()
 const questionChanged = computed(() => fields.body !== base.value?.body || fields.question_image_path !== base.value?.question_image_path || !!images.question)
 const locked = computed(() => saving.value || !!pendingWrite.value)
-const dirty = computed(() => Object.keys(images).length > 0 || JSON.stringify(fields) !== JSON.stringify(questionFields(base.value ?? undefined)))
+const dirty = computed(() => Object.keys(images).length > 0 ||
+  tagsInput.value !== (base.value?.tags ?? []).join('，') || JSON.stringify(fields) !== JSON.stringify(questionFields(base.value ?? undefined)))
+
+async function loadCategories() {
+  categoryError.value = ''
+  try {
+    categories.value = await listCategories()
+    categoriesReady.value = true
+  } catch (failure) {
+    categoryError.value = errorText(failure)
+  }
+}
 
 async function load() {
   if (!editing) return
@@ -40,7 +58,10 @@ async function load() {
   try {
     base.value = await getQuestion(id)
     missing.value = !base.value
-    if (base.value) Object.assign(fields, questionFields(base.value))
+    if (base.value) {
+      Object.assign(fields, questionFields(base.value))
+      tagsInput.value = fields.tags.join('，')
+    }
   } catch (failure) {
     loadError.value = errorText(failure)
   } finally {
@@ -77,6 +98,15 @@ async function save() {
     error.value = '请填写文字题干，或添加一张题图。'
     return
   }
+  fields.tags = parseTags(tagsInput.value)
+  if (fields.tags.length > 20) {
+    error.value = '每题最多可添加 20 个标签。'
+    return
+  }
+  if (!pendingWrite.value && categoriesReady.value && fields.category_id && !categoryTrail(categories.value, fields.category_id).length) {
+    error.value = errorText(new MissingCategory())
+    return
+  }
   saving.value = true
   error.value = ''
   try {
@@ -88,6 +118,7 @@ async function save() {
     await router.replace({ name: 'question', params: { id } })
   } catch (failure) {
     if (!(failure instanceof UnconfirmedSave)) pendingWrite.value = undefined
+    if (failure instanceof MissingCategory) await loadCategories()
     stale.value = failure instanceof StaleQuestion
     error.value = errorText(failure)
   } finally {
@@ -115,6 +146,7 @@ onBeforeRouteLeave(() => {
 })
 onMounted(() => {
   void load()
+  void loadCategories()
   window.addEventListener('beforeunload', beforeUnload)
 })
 onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
@@ -155,6 +187,19 @@ const solutionFields: { text: TextEditorField; name: string; slot: 'answer' | 'e
         </ImageInput>
         <label>来源 <span class="muted small">选填</span><input v-model="fields.source" placeholder="如教材、试卷或页码" /></label>
       </fieldset>
+      <fieldset class="panel form-stack" :disabled="locked">
+        <legend class="visually-hidden">整理错题</legend>
+        <h2>分类与标签</h2>
+        <CategoryPicker v-if="categoriesReady" v-model="fields.category_id" :categories="categories" />
+        <div v-if="categoryError" class="row wrap">
+          <p class="error" role="alert">{{ categoryError }}</p>
+          <button class="button secondary" type="button" @click="loadCategories">重试加载分类</button>
+        </div>
+        <label>标签 <span class="muted small">用逗号分隔，最多 20 个</span>
+          <input v-model="tagsInput" placeholder="如：易错、期末复习" />
+        </label>
+        <label>我的笔记<textarea v-model="fields.note" rows="4" placeholder="记录知识点、另一种解法，或下次要检查的步骤" /></label>
+      </fieldset>
       <AiDraftPanel v-if="base" :id="id" :revision="base.revision" :changed="questionChanged"
         :disabled="locked || stale" :has-body="!!base.body.trim()" :answer="fields.answer_text" :explanation="fields.explanation_text" @adopt="adoptDraft" />
       <fieldset v-for="item in solutionFields" :key="item.slot" class="panel form-stack" :disabled="locked">
@@ -180,6 +225,7 @@ const solutionFields: { text: TextEditorField; name: string; slot: 'answer' | 'e
               <p class="multiline">{{ comparison.title }}<br />{{ comparison.body }}</p>
               <p class="multiline">参考答案：{{ comparison.answer_text || '未填文字' }}</p>
               <p class="multiline">解题解析：{{ comparison.explanation_text || '未填文字' }}</p>
+              <p class="multiline">我的笔记：{{ comparison.note || '未填写' }}</p>
             </template>
             <span v-else>服务器上已找不到这道题。</span>
           </div>

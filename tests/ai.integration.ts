@@ -94,7 +94,7 @@ test('AI settings and generation enforce auth and ownership with local Supabase'
     const blob = new Blob([Buffer.from(visionSample.data, 'base64')], { type: 'image/png' })
     assert.ifError((await a.account.storage.from('question-images').upload(picture, blob)).error)
     assert.ifError((await a.account.from('questions').insert({ id, body: '解 2x + 3 = 11', question_image_path: picture,
-      title: 'NOT_SENT_TITLE', answer_text: 'NOT_SENT_ANSWER', mistake_reason: 'NOT_SENT_MISTAKE', explanation_text: 'NOT_SENT_EXPLANATION',
+      title: 'NOT_SENT_TITLE', answer_text: 'NOT_SENT_ANSWER', mistake_reason: 'NOT_SENT_MISTAKE', explanation_text: 'NOT_SENT_EXPLANATION', note: 'NOT_SENT_NOTE',
     })).error)
     const request = { action: 'generate', id, revision: 1, textOnly: false }
     await call(b.token, request, 404)
@@ -117,7 +117,8 @@ test('AI settings and generation enforce auth and ownership with local Supabase'
     const body = seen.at(-1)!.payload
     assert.ok(body.includes('解 2x + 3 = 11') && body.includes('data:image/png;base64,'))
     assert.ok(!body.includes('NOT_SENT_'))
-    assert.equal((await a.account.from('questions').select('answer_text,revision').eq('id', id).single()).data?.answer_text, 'NOT_SENT_ANSWER')
+    assert.deepEqual((await a.account.from('questions').select('answer_text,note,revision').eq('id', id).single()).data,
+      { answer_text: 'NOT_SENT_ANSWER', note: 'NOT_SENT_NOTE', revision: 1 })
     await call(a.token, { action: 'delete', id: provider.id })
     assert.equal((await call(a.token, request, 409)).code, 'unconfigured')
   } finally {

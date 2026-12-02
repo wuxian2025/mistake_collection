@@ -1,7 +1,7 @@
 import { assertAccount } from './auth.ts'
 import { client } from './supabase.ts'
 import { imageColumn, imageSlots, matchesWrite } from './questionModel.ts'
-import type { ImageSlot, Question, QuestionCard, QuestionFields } from './questionModel.ts'
+import type { ImageSlot, Question, QuestionCard, QuestionFields, QuestionPrompt, QuestionStatus, ReviewProgress } from './questionModel.ts'
 
 export const pageSize = 30
 export const imagesBucket = 'question-images'
@@ -19,8 +19,13 @@ export class UnconfirmedSave extends Error {
   }
 }
 
-export async function listQuestions(term: string, offset: number) {
-  const { data, error } = await client().rpc('search_questions', { term, page_offset: offset })
+export async function listQuestions(filters: {
+  term: string; category: string | null; tag: string; state: QuestionStatus | ''; today: boolean
+}, offset: number) {
+  const { data, error } = await client().rpc('search_questions', {
+    term: filters.term, page_offset: offset, category: filters.category === 'all' ? null : filters.category,
+    uncategorized: filters.category === null, tag: filters.tag || null, state: filters.state || null, today_only: filters.today,
+  })
   if (error) throw error
   const cards = (data ?? []) as QuestionCard[]
   return { cards: cards.slice(0, pageSize), more: cards.length > pageSize }
@@ -32,6 +37,35 @@ export async function getQuestion(id: string, owner?: string) {
   const { data, error } = await query.maybeSingle()
   if (error) throw error
   return data as Question | null
+}
+
+export async function listQuestionTags() {
+  const { data, error } = await client().rpc('list_question_tags')
+  if (error) throw error
+  return (data ?? []) as string[]
+}
+
+export async function getQuestionPrompt(id: string) {
+  const { data, error } = await client().from('questions')
+    .select('id, owner_id, body, question_image_path, revision, review_due_on, review_streak').eq('id', id).maybeSingle()
+  if (error) throw error
+  return data as QuestionPrompt | null
+}
+
+export async function rateQuestion(question: QuestionPrompt, correct: boolean) {
+  assertAccount(question.owner_id)
+  const { data, error } = await client().rpc('rate_question', {
+    target: question.id, expected_revision: question.revision, correct,
+  }).maybeSingle()
+  if (error) throw error
+  if (!data) throw new StaleQuestion()
+  return data as ReviewProgress
+}
+
+export class MissingCategory extends Error {
+  constructor() {
+    super('所选分类已删除。草稿已保留，请重新选择分类或改为「未分类」。')
+  }
 }
 
 export type QuestionWrite = {
@@ -109,6 +143,7 @@ export async function saveQuestion(write: QuestionWrite) {
   if (knownFailure) {
     if (wasAttempted) rememberFiles(owner, uploaded)
     else await removeFiles(owner, uploaded)
+    if (result?.error?.code === '23503' && result.error.message.includes('questions_category_fk')) throw new MissingCategory()
     throw result?.error ?? new Error('服务器拒绝保存，请检查内容后重试。')
   }
   throw new UnconfirmedSave()
