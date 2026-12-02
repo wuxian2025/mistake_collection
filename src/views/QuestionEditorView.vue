@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import AiDraftPanel from '../components/AiDraftPanel.vue'
 import ImageInput from '../components/ImageInput.vue'
 import { session } from '../lib/auth.ts'
 import { imageColumn, questionFields } from '../lib/questionModel.ts'
@@ -28,6 +29,7 @@ const error = ref('')
 const loadError = ref('')
 const stale = ref(false)
 const comparison = shallowRef<Question | null>()
+const questionChanged = computed(() => fields.body !== base.value?.body || fields.question_image_path !== base.value?.question_image_path || !!images.question)
 const locked = computed(() => saving.value || !!pendingWrite.value)
 const dirty = computed(() => Object.keys(images).length > 0 || JSON.stringify(fields) !== JSON.stringify(questionFields(base.value ?? undefined)))
 
@@ -117,8 +119,13 @@ onMounted(() => {
 })
 onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 
+function adoptDraft(part: Partial<{ answer: string; explanation: string }>) {
+  if (part.answer !== undefined) { fields.answer_text = part.answer; fields.answer_ai = true }
+  if (part.explanation !== undefined) { fields.explanation_text = part.explanation; fields.explanation_ai = true }
+}
+
 type TextEditorField = 'answer_text' | 'explanation_text'
-const solutionFields: { text: TextEditorField; name: string; slot: ImageSlot; label: string }[] = [
+const solutionFields: { text: TextEditorField; name: string; slot: 'answer' | 'explanation'; label: string }[] = [
   { text: 'answer_text', name: '参考答案', slot: 'answer', label: '答案图' },
   { text: 'explanation_text', name: '解题解析', slot: 'explanation', label: '解析图' },
 ]
@@ -148,10 +155,12 @@ const solutionFields: { text: TextEditorField; name: string; slot: ImageSlot; la
         </ImageInput>
         <label>来源 <span class="muted small">选填</span><input v-model="fields.source" placeholder="如教材、试卷或页码" /></label>
       </fieldset>
+      <AiDraftPanel v-if="base" :id="id" :revision="base.revision" :changed="questionChanged"
+        :disabled="locked || stale" :has-body="!!base.body.trim()" :answer="fields.answer_text" :explanation="fields.explanation_text" @adopt="adoptDraft" />
       <fieldset v-for="item in solutionFields" :key="item.slot" class="panel form-stack" :disabled="locked">
         <legend class="visually-hidden">{{ item.name }}</legend>
-        <h2>{{ item.name }}</h2>
-        <textarea v-model="fields[item.text]" rows="3" :aria-label="item.name" />
+        <h2>{{ item.name }} <span v-if="fields[`${item.slot}_ai`]" class="badge complete">AI 辅助</span></h2>
+        <textarea v-model="fields[item.text]" rows="3" :aria-label="item.name" @input="!($event.target as HTMLTextAreaElement).value.trim() && (fields[`${item.slot}_ai`] = false)" />
         <ImageInput :label="item.label" :path="fields[imageColumn(item.slot)]" :image="images[item.slot]"
           :restored="restored?.slot === item.slot ? restored.image : undefined" :target="{ route: path, owner, slot: item.slot }" :disabled="locked"
           @update="(blob) => images[item.slot] = blob" @remove="removeImage(item.slot)" @consumed="restored = undefined" />

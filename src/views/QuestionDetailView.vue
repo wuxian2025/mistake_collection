@@ -16,8 +16,8 @@ const error = ref('')
 const confirmation = ref<HTMLDialogElement>()
 const hasAnswer = computed(() => Boolean(question.value?.answer_text.trim() || question.value?.answer_image_path))
 const fields = computed(() => question.value ? [
-  { name: '参考答案', text: question.value.answer_text, path: question.value.answer_image_path, label: '答案图' },
-  { name: '解题解析', text: question.value.explanation_text, path: question.value.explanation_image_path, label: '解析图' },
+  { name: '参考答案', ai: question.value.answer_ai, text: question.value.answer_text, path: question.value.answer_image_path, label: '答案图' },
+  { name: '解题解析', ai: question.value.explanation_ai, text: question.value.explanation_text, path: question.value.explanation_image_path, label: '解析图' },
   { name: '我的错答', text: question.value.wrong_answer },
   { name: '错因', text: question.value.mistake_reason },
 ] : [])
@@ -71,7 +71,7 @@ onMounted(load)
           <p v-if="question.source" class="muted small">来源 · {{ question.source }}</p>
         </section>
         <section v-for="field in fields" :key="field.name">
-          <h2>{{ field.name }}</h2>
+          <h2>{{ field.name }} <span v-if="field.ai" class="badge complete">AI 辅助</span></h2>
           <p v-if="field.text" class="multiline">{{ field.text }}</p>
           <QuestionImage v-if="field.path && field.label" :path="field.path" :label="field.label" />
           <p v-if="!field.text && !field.path" class="muted">尚未填写</p>

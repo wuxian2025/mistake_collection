@@ -4,7 +4,7 @@ export const textFields = [
 export const imageSlots = ['question', 'answer', 'explanation'] as const
 export type ImageSlot = typeof imageSlots[number]
 export type ImageColumn = `${ImageSlot}_image_path`
-export type QuestionFields = Record<typeof textFields[number], string> & Record<ImageColumn, string | null>
+export type QuestionFields = Record<typeof textFields[number], string> & Record<ImageColumn, string | null> & { answer_ai: boolean; explanation_ai: boolean }
 export type Question = QuestionFields & {
   id: string
   owner_id: string
@@ -34,6 +34,8 @@ export function questionFields(question?: Question): QuestionFields {
     mistake_reason: question?.mistake_reason ?? '',
     answer_text: question?.answer_text ?? '',
     explanation_text: question?.explanation_text ?? '',
+    answer_ai: question?.answer_ai ?? false,
+    explanation_ai: question?.explanation_ai ?? false,
     question_image_path: question?.question_image_path ?? null,
     answer_image_path: question?.answer_image_path ?? null,
     explanation_image_path: question?.explanation_image_path ?? null,
@@ -42,6 +44,7 @@ export function questionFields(question?: Question): QuestionFields {
 
 export function matchesWrite(question: Question | null, fields: QuestionFields, revision: number) {
   return question?.revision === revision &&
+    question.answer_ai === fields.answer_ai && question.explanation_ai === fields.explanation_ai &&
     textFields.every((field) => question[field] === fields[field]) &&
     imageSlots.every((slot) => question[imageColumn(slot)] === fields[imageColumn(slot)])
 }

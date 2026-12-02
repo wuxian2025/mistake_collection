@@ -10,6 +10,7 @@ test('write confirmation checks revision, text, and attachment paths', () => {
   assert.equal(matchesWrite(row, fields, 3), false)
   assert.equal(matchesWrite(row, { ...fields, explanation_text: '后来补录了答案' }, 2), false)
   assert.equal(matchesWrite(row, { ...fields, question_image_path: null }, 2), false)
+  assert.equal(matchesWrite(row, { ...fields, explanation_ai: true }, 2), false)
   assert.equal(matchesWrite(null, fields, 2), false)
 })
 

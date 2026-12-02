@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "*.config.ts", "tests/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue", "*.config.ts", "tests/**/*.ts", "api/**/*.ts", "server/**/*.ts"]
 }

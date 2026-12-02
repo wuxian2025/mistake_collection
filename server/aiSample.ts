@@ -1,0 +1,2 @@
+// Fixed two-digit sample shown only to the model during a connection test.
+export const visionSample = { type: 'image', mimeType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAIQAAABYCAAAAAAR0wAvAAAAeUlEQVR4nO3OMQrAIBBE0dzA+582IcWCRYoVBV3yfj/Du+4DunYD3iAiiAgigog6RBuuP5pZQ0BAQFRDZPtGzKwhICAgILIbCAgIiGqINtwqLgQEBEQ1RDYICAgIiFWIPBICAgKiKqINBwEBAfFXxL4gIogIIjoC8QDaWDgfwBmFkgAAAABJRU5ErkJggg==' } as const

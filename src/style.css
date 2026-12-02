@@ -103,3 +103,9 @@ dialog::backdrop { background: #16271dc9; }
   .thumbnail { width: 3.1rem; height: 3.15rem; }
   .badge { padding-inline: .45rem; }
 }
+.ai-fields { border: 0; padding: 0; }
+.ai-fields select { grid-column: 1 / -1; font: inherit; font-weight: 400; color: inherit; padding: .59rem .7rem; background: #fff; border: 1px solid #c9d2c9; border-radius: .5rem; }
+.ai-fields label.checkline { display: flex; gap: .5rem; }
+.ai-fields label.checkline input { width: auto; }
+.provider-row { border-top: 1px solid var(--line); padding-top: .75rem; }
+.provider-name { min-width: 0; overflow-wrap: anywhere; }

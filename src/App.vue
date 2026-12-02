@@ -29,6 +29,7 @@ async function signOut() {
       </RouterLink>
       <div v-if="session" class="account">
         <span class="account-email" :title="session.user.email">{{ session.user.email }}</span>
+        <RouterLink class="button quiet" :to="{ name: 'ai-settings' }">设置</RouterLink>
         <button type="button" class="button quiet" :disabled="signingOut" @click="signOut">退出</button>
       </div>
     </div>

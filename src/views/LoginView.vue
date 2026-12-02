@@ -19,7 +19,7 @@ async function signIn() {
     if (failure) throw failure
     password.value = ''
     const next = route.query.next
-    await router.replace(typeof next === 'string' && /^\/questions(?:\/|$)/.test(next) ? next : '/questions')
+    await router.replace(typeof next === 'string' && (/^(?:\/questions(?:\/|$)|\/settings\/ai$)/).test(next) ? next : '/questions')
   } catch (failure) {
     error.value = errorText(failure)
   } finally {
