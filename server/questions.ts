@@ -3,10 +3,9 @@ import { imageColumn, imageSlots, questionFields, textFields } from '../src/lib/
 import type { ImageSlot, Question, QuestionFields, QuestionPrompt, ReviewProgress } from '../src/lib/questionModel.ts'
 import { ApiError, execute, first, rows, withOwner } from './db.ts'
 import type { Db } from './db.ts'
-import { invalid, object, optionalId, readBody, revision, uuidPattern } from './input.ts'
+import { invalid, jpegBytes, multipart, object, optionalId, revision, uuidPattern } from './input.ts'
 
 const editable = Object.keys(questionFields()) as (keyof QuestionFields)[]
-const maxImageBytes = 5 * 1024 * 1024
 const stale = () => new ApiError(409, 'stale', '这道题已在其他页面更新或删除。请先查看最新版本。')
 const missing = () => new ApiError(409, 'missing_category', '所选分类已删除。草稿已保留，请重新选择分类或改为「未分类」。')
 const answer = (q: QuestionFields | null) => !!q && (!!q.answer_text.trim() || !!q.answer_image_path)
@@ -75,9 +74,7 @@ export async function getImage(db: Db, owner: string, path: string) {
 }
 
 async function readSave(request: Request, owner: string, id: string) {
-  if (!/^multipart\/form-data;/i.test(request.headers.get('content-type') ?? '')) invalid('请提交错题表单。')
-  const bytes = await readBody(request, 17 * 1024 * 1024)
-  const form = await new Response(new Uint8Array(bytes), { headers: request.headers }).formData().catch(() => invalid('错题表单格式有误。'))
+  const form = await multipart(request, 17 * 1024 * 1024)
   const metadata = form.get('metadata')
   if (typeof metadata !== 'string') invalid()
   let saved
@@ -103,12 +100,7 @@ async function readSave(request: Request, owner: string, id: string) {
   const images = new Map<ImageSlot, Buffer>()
   for (const slot of imageSlots) {
     const image = form.get(slot)
-    if (image !== null) {
-      if (typeof image === 'string' || image.size > maxImageBytes || image.size < 4 || image.type !== 'image/jpeg') invalid('图片必须是 5 MB 以内的 JPEG。')
-      const bytes = Buffer.from(await image.arrayBuffer())
-      if (bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) invalid('无法读取 JPEG 图片。')
-      images.set(slot, bytes)
-    }
+    if (image !== null) images.set(slot, await jpegBytes(image))
     const key = imageColumn(slot)
     const path = values[key]
     if (path !== null) {

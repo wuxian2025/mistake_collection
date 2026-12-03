@@ -12,7 +12,7 @@ ENV NODE_ENV=production HOST=0.0.0.0
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY src/lib/questionModel.ts ./src/lib/questionModel.ts
+COPY src/lib/questionModel.ts src/lib/aiTypes.ts ./src/lib/
 COPY server ./server
 COPY mysql ./mysql
 USER node

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { createApp } from '../server/app.ts'
 import { createUser } from '../server/auth.ts'
 import { execute, first, initDb, openDb, rows } from '../server/db.ts'
@@ -24,7 +25,7 @@ test('MySQL API: account isolation, category tree, atomic images, review, and Pi
   const db = openDb(url)
   await initDb(db)
   const seen: string[] = []
-  const env = { AI_KEY_ENCRYPTION_KEY: randomBytes(32).toString('base64'), AI_ALLOWED_HOSTS: 'fixture.example.com,other.example.com' }
+  const env = { AI_KEY_ENCRYPTION_KEY: randomBytes(32).toString('base64') }
   let providerWait: Promise<void> | undefined
   let providerStarted: (() => void) | undefined
   const app = createApp(db, env, (provider, key, body, image) => generateDraft(provider, key, body, image, mockTransport(async (request) => {
@@ -32,6 +33,7 @@ test('MySQL API: account isolation, category tree, atomic images, review, and Pi
     seen.push(await request.text())
     providerStarted?.()
     await providerWait
+    if (body === '题图缺少条件') return mockSse(provider.protocol, { status: 'insufficient', message: '缺少边长' })
     const answer = /两位数字/.test(body) ? '37' : /计算 2 \+ 3/.test(body) ? '5' : '4'
     return mockSse(provider.protocol, { status: 'ok', answer, explanation: '移项解题', pitfalls: '' })
   })))
@@ -173,7 +175,11 @@ test('MySQL API: account isolation, category tree, atomic images, review, and Pi
 
     const config = { name: 'AI local', protocol: 'responses', baseUrl: 'https://fixture.example.com/v1', model: 'mock-model', vision: true }
     const ai = (input: object, token = web, expected = 200) => call('/ai', token, input, expected)
-    await ai({ action: 'test', ...config, apiKey: providerKey })
+    await ai({ action: 'test', ...config, apiKey: providerKey, sample: 'text' })
+    assert.doesNotMatch(seen.at(-1)!, /data:image/)
+    await ai({ action: 'test', ...config, apiKey: providerKey, sample: 'image' })
+    assert.match(seen.at(-1)!, /data:image\/jpeg;base64,/)
+    await ai({ action: 'test', ...config, vision: false, apiKey: providerKey, sample: 'image' }, web, 400)
     const { provider } = await ai({ action: 'save', ...config, apiKey: providerKey })
     const stored = await first<{ encrypted_key: string }>(db, 'SELECT encrypted_key FROM ai_providers WHERE owner_id=? AND id=?', account.id, provider.id)
     assert.ok(stored?.encrypted_key && !stored.encrypted_key.includes(providerKey))
@@ -185,20 +191,82 @@ test('MySQL API: account isolation, category tree, atomic images, review, and Pi
     assert.equal(providers.filter((item: { isDefault: boolean }) => item.isDefault).length, 1)
     assert.ok(!JSON.stringify(providers).includes(providerKey) && !JSON.stringify(providers).includes('encrypted_key'))
     assert.deepEqual((await ai({ action: 'list' }, alien)).providers, [])
+    function unsaved(body: string, image?: Blob) {
+      const form = new FormData()
+      form.set('body', body)
+      if (image) form.set('image', image, 'question.jpg')
+      return form
+    }
+    const solvePath = '/ai/solve-draft'
+    const photo = unsaved('', new Blob([jpeg], { type: 'image/jpeg' }))
+    const mathText = unsaved('计算 2 + 3')
+    const beforeDrafts = seen.length
+    const existingQuestions = await call('/questions', phone)
+    const existingImages = await rows(db, 'SELECT path FROM question_images WHERE owner_id=? ORDER BY path', account.id)
+    await call(solvePath, '', photo, 401)
+    assert.equal((await call(solvePath, alien, mathText, 409)).code, 'unconfigured')
+    await call(solvePath, web, unsaved('  '), 400)
+    await call(solvePath, web, unsaved('题'.repeat(12_001)), 400)
+    await call(solvePath, web, unsaved('', new Blob(['text'], { type: 'image/jpeg' })), 400)
+    const oversized = new Blob([new Uint8Array(6 * 1024 * 1024)], { type: 'image/jpeg' })
+    await call(solvePath, web, unsaved('', oversized), 413)
+    assert.equal(seen.length, beforeDrafts)
+    assert.deepEqual(await call(solvePath, web, mathText), {
+      draft: { status: 'ok', answer: '5', explanation: '移项解题', pitfalls: '' }, imageAttached: false,
+    })
+    assert.equal(seen.length, beforeDrafts + 1)
+    assert.doesNotMatch(seen.at(-1)!, /data:image/)
+    assert.deepEqual(await call(solvePath, phone, photo, 200, 'POST', 'https://localhost'), {
+      draft: { status: 'ok', answer: '4', explanation: '移项解题', pitfalls: '' }, imageAttached: true,
+    })
+    assert.equal(seen.length, beforeDrafts + 2)
+    assert.ok(seen.at(-1)!.includes(`data:image/jpeg;base64,${Buffer.from(jpeg).toString('base64')}`))
+    assert.doesNotMatch(seen.at(-1)!, /NOT_SENT_|复习%_/)
+    assert.deepEqual((await call(solvePath, web, unsaved('题图缺少条件'))).draft, { status: 'insufficient', message: '缺少边长' })
+    assert.deepEqual(await call('/questions', phone), existingQuestions)
+    assert.deepEqual(await rows(db, 'SELECT path FROM question_images WHERE owner_id=? ORDER BY path', account.id), existingImages)
+    const textProvider = (await ai({ action: 'save', ...config, name: 'Text only', vision: false, apiKey: providerKey })).provider
+    await ai({ action: 'default', id: textProvider.id })
+    assert.equal((await call(solvePath, web, photo, 409)).code, 'image_unsupported')
+    assert.equal(seen.length, beforeDrafts + 3)
+    photo.set('providerId', provider.id)
+    assert.equal((await call(solvePath, alien, photo, 404)).code, 'provider_missing')
+    assert.equal((await call(solvePath, web, photo)).draft.answer, '4')
+    assert.equal(seen.length, beforeDrafts + 4)
+    assert.match(seen.at(-1)!, /data:image\/jpeg;base64,/)
+    await ai({ action: 'default', id: provider.id })
+
     const generate = { action: 'generate', id: question, revision: row.revision, textOnly: false }
     await ai(generate, alien, 404)
     await ai({ ...generate, revision: 1 }, web, 409)
+    const beforeConcurrent = seen.length
     let release!: () => void
     providerWait = new Promise<void>((resolve) => { release = resolve })
-    const entered = new Promise<void>((resolve) => { providerStarted = resolve })
-    const generating = ai(generate)
+    const entered = new Promise<void>((resolve) => {
+      providerStarted = () => { if (seen.length === beforeConcurrent + 3) resolve() }
+    })
+    const pending = Promise.all([
+      ai(generate),
+      call(solvePath, phone, photo, 200, 'POST', 'https://localhost'),
+      ai({ action: 'test', ...config, id: provider.id, sample: 'text' }),
+    ])
     try {
-      await Promise.race([entered, generating])
-      await ai(generate, phone, 429)
-    } finally { release() }
-    assert.equal((await generating).draft.answer, '4')
-    assert.match(seen.at(-1)!, /中文题干.*data:image\/jpeg;base64,/)
-    assert.doesNotMatch(seen.at(-1)!, /NOT_SENT_|复习%_/)
+      await Promise.race([entered, pending, delay(5000, undefined, { ref: false }).then(() => {
+        assert.fail('All three AI requests should reach the provider before it replies.')
+      })])
+    } finally {
+      release()
+      providerStarted = undefined
+    }
+    const [saved, unsavedDraft, sample] = await pending
+    assert.deepEqual([saved.draft.answer, unsavedDraft.draft.answer, sample.ok], ['4', '4', true])
+    assert.equal(saved.imageAttached, true)
+    const requests = seen.slice(beforeConcurrent)
+    assert.equal(requests.length, 3)
+    assert.ok(requests.some((body) => /中文题干.*data:image\/jpeg;base64,/.test(body)))
+    assert.ok(requests.some((body) => /请先读取随消息附上的题图.*data:image\/jpeg;base64,/.test(body)))
+    assert.ok(requests.some((body) => /计算 2 \+ 3/.test(body)))
+    assert.doesNotMatch(requests.join('\n'), /NOT_SENT_|复习%_/)
     assert.equal((await call(q, phone)).revision, row.revision)
     await call(`${q}?revision=1`, web, undefined, 409, 'DELETE')
     await call(`${q}?revision=${row.revision}`, web, undefined, 200, 'DELETE')

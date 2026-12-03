@@ -21,10 +21,12 @@ export function providerUrl(value: string, allowedHosts: string) {
     throw new AiError(400, 'url', '请输入完整的 HTTPS API Base URL。')
   }
   const host = url.hostname
-  const allowlist = allowedHosts.split(',').map((entry) => entry.trim().toLowerCase())
   if (url.protocol !== 'https:' || url.port || url.username || url.password || url.search || url.hash ||
-      value.includes('?') || value.includes('#') || !host.includes('.') || isIP(host) || !allowlist.includes(host)) {
-    throw new AiError(400, 'host', '该地址不在允许的公网 HTTPS AI 域名列表中。')
+      value.includes('?') || value.includes('#') || !host.includes('.') || isIP(host)) {
+    throw new AiError(400, 'host', '请使用标准端口的公网 HTTPS 域名，不要填写 IP、账号密码、查询参数或片段。')
+  }
+  if (allowedHosts.trim() && !allowedHosts.split(',').some((entry) => entry.trim().toLowerCase() === host)) {
+    throw new AiError(400, 'host', '服务器启用了 AI 域名白名单，该域名不在其中。')
   }
   return `${url.origin}${url.pathname.replace(/\/+$/, '')}`
 }
@@ -39,10 +41,11 @@ export async function pinnedTransport(endpoint: string, signal: AbortSignal) {
   const host = new URL(endpoint).hostname
   const addresses = await Promise.race([
     lookup(host, { all: true }).catch(() => []),
-    delay(3500, [], { signal, ref: false }),
+    delay(8000, [], { signal, ref: false }),
   ])
   signal.throwIfAborted()
-  if (!addresses.length || !addresses.every(({ address }) => isPublicAddress(address))) {
+  if (!addresses.length) throw new AiError(502, 'dns_unavailable', '暂时无法解析 AI 提供商域名。请检查 API 地址和错题本服务器的 DNS。')
+  if (!addresses.every(({ address }) => isPublicAddress(address))) {
     throw new AiError(400, 'dns', 'AI 域名未解析到允许的公网地址。')
   }
   const dispatcher = new Dispatcher({ connect: {

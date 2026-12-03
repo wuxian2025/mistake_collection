@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import CategoryPicker from '../components/CategoryPicker.vue'
 import CategoryTree from '../components/CategoryTree.vue'
 import QuestionImage from '../components/QuestionImage.vue'
 import { categoryTrail, listCategories } from '../lib/categories.ts'
 import type { Category } from '../lib/categories.ts'
-import { onAndroid } from '../lib/questionImages.ts'
 import { errorText, listQuestions, listQuestionTags, pageSize } from '../lib/questions.ts'
 import { questionStatus, questionTitle, statusLabels } from '../lib/questionModel.ts'
 import type { QuestionCard, QuestionStatus } from '../lib/questionModel.ts'
@@ -15,6 +13,7 @@ const today = useRoute().name === 'today'
 const input = ref('')
 const term = ref('')
 const category = ref<string | null>('all')
+const categoriesOpen = ref(false)
 const tag = ref('')
 const state = ref<QuestionStatus | ''>('')
 const categories = ref<Category[]>([])
@@ -29,7 +28,7 @@ let catalogRequest = 0
 let offset = 0
 const date = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Shanghai' })
 const hasFilter = computed(() => !!term.value || category.value !== 'all' || !!tag.value || !!state.value)
-const categoryLabel = computed(() => category.value === 'all' ? '全部' : category.value === null ? '未分类' :
+const categoryLabel = computed(() => category.value === 'all' ? '全部错题' : category.value === null ? '未分类' :
   categoryTrail(categories.value, category.value).map((item) => item.name).join(' › ') || '分类不存在')
 
 async function load(append = false) {
@@ -95,20 +94,39 @@ onUnmounted(() => { request++; catalogRequest++ })
         <button v-else class="button quiet" type="button" :disabled="busy" @click="refresh">刷新</button>
       </div>
     </div>
-    <div :class="{ 'collection-layout': !today && !onAndroid }">
-      <details v-if="!today" class="panel category-panel" :open="!onAndroid">
-        <summary>分类 · {{ categoryLabel }}</summary>
-        <div class="row wrap">
-          <button type="button" class="button quiet" :aria-pressed="category === 'all'" @click="category = 'all'">全部</button>
-          <button type="button" class="button quiet" :aria-pressed="category === null" @click="category = null">未分类</button>
+    <div :class="{ 'collection-layout': !today }">
+      <aside v-if="!today" class="panel category-panel" aria-label="错题分类">
+        <div class="category-heading">
+          <h2 class="category-title">错题分类</h2>
+          <button class="category-disclosure" type="button" :aria-expanded="categoriesOpen" aria-controls="collection-categories"
+            @click="categoriesOpen = !categoriesOpen">
+            <strong>分类</strong>
+            <span :title="categoryLabel">{{ categoryLabel }}</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m7 10 5 5 5-5" />
+            </svg>
+          </button>
+          <RouterLink class="category-manage-link" :to="{ name: 'categories' }" aria-label="管理分类">管理</RouterLink>
         </div>
-        <CategoryPicker v-if="onAndroid && categories.length" :model-value="category === 'all' ? null : category" :categories="categories"
-          :empty="category === 'all' ? '选择分类' : '未分类'"
-          @update:model-value="category = $event" />
-        <CategoryTree v-else-if="!onAndroid" :categories="categories" :selected="category" @select="category = $event" />
+        <nav id="collection-categories" class="category-content" :class="{ 'is-open': categoriesOpen }" aria-label="按分类筛选">
+          <button class="category-choice" type="button" :aria-pressed="category === 'all'" @click="category = 'all'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5" />
+            </svg>
+            <span>全部错题</span>
+          </button>
+          <button class="category-choice" type="button" :aria-pressed="category === null" @click="category = null">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 13l3-7h12l3 7v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm0 0h5l1.5 3h5l1.5-3h5" />
+            </svg>
+            <span>未分类</span>
+          </button>
+          <div v-if="categories.length" class="category-branches">
+            <CategoryTree :categories="categories" :selected="category" @select="category = $event" />
+          </div>
+        </nav>
         <p v-if="filterError" class="error small" role="alert">分类或标签加载失败：{{ filterError }}</p>
-        <RouterLink class="button quiet" :to="{ name: 'categories' }">管理分类</RouterLink>
-      </details>
+      </aside>
       <div class="collection-list">
         <template v-if="!today">
           <form class="search" role="search" @submit.prevent="search">

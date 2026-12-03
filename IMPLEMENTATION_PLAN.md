@@ -54,8 +54,8 @@
 
 1. 在 Node.js 服务增加 AI 配置、连接测试和草稿生成接口，在前端增加 `#/settings/ai`。新增 `ai_providers` 迁移，存储账号归属、显示名、协议、Base URL、模型 ID、是否读图、默认标记和加密后的 Key。同账号最多一个默认配置，切换在数据库事务内完成。客户端读取接口只返回配置及密钥状态。
 2. Node.js 接口验证用户会话。读取题目和图片时限定为该账号，配置操作以已验证的账号 ID 限定范围。新增部署变量 `AI_KEY_ENCRYPTION_KEY` 和 `AI_ALLOWED_HOSTS`，安卓构建使用 `VITE_API_URL` 指向网页的 HTTPS 站点。AI 接口为网页同源请求和安卓 WebView 的配置来源提供访问权限，预检及真实请求都要在 APK 上验证。AI 供应商 Key 由用户在应用设置中提交。服务端使用 AES-256-GCM 和独立随机 nonce 保存密钥。更换 Base URL 时要求输入对应 Key。
-3. 以已验证的 `@earendil-works/pi-agent-core` 和 `@earendil-works/pi-ai` 1.7.0 作为起始版本。连接测试只使用内置样例。解题使用已保存的题干或题图，编辑页的用户先保存改动再发起。每次运行一轮独立 Agent，工具列表为空，按用户设置选择 Chat Completions 或 Responses 适配器。上游流式响应经校验后返回答案、步骤与可选易错点，或返回缺少条件提示。用户可编辑、采用单栏或全部采用，最终写入沿用阶段一的版本检查。
-4. 测试和生成统一限制为允许的公网 HTTPS 主机，校验连接目标并禁止重定向。服务端设置调用超时并限制重复提交。启用了图片模型时，使用内置示例图验证读图。文字模型遇到题图时，提供换模型或在确认题干完整后仅发送文字的选项。[Pi Agent SDK](https://github.com/earendil-works/pi/blob/main/packages/agent/README.md) · [Pi AI 自定义提供商](https://github.com/earendil-works/pi/blob/main/packages/ai/README.md#custom-providers)
+3. 以已验证的 `@earendil-works/pi-agent-core` 和 `@earendil-works/pi-ai` 1.7.0 作为起始版本。连接测试只使用内置样例。录入页可临时发送题干和题图，不写入数据库；编辑已保存的题时沿用题目版本校验。每次生成只运行一轮 Agent，按用户设置选择 Chat Completions 或 Responses 适配器，校验响应后分别返回答案和解析，或提示缺少的条件。录入时直接填入两个框，编辑已保存的题时可先核对并分别采纳，最后仍由用户保存。
+4. 测试和生成只连接公网 HTTPS 主机，部署者可选填域名白名单。校验并固定 DNS 解析出的连接地址，禁止重定向。服务端设置调用超时，同账号的不同请求可以并行，前端防止同一页面重复提交。文字和读图分别使用内置样例测试。生成时可选择提供商，题干完整时可仅发送文字。[Pi Agent SDK](https://github.com/earendil-works/pi/blob/main/packages/agent/README.md) · [Pi AI 自定义提供商](https://github.com/earendil-works/pi/blob/main/packages/ai/README.md#custom-providers)
 
 **阶段验收**沿用模拟接口分别覆盖两种协议，再用用户选定的真实供应商和模型验证文字题、清晰题图和缺少题目条件三种输入。检查错误 Key、限流、超时、无效结果、图片不支持、未允许的主机，以及安卓和网页对默认配置的同步。重点核对生成请求的题目数据只包含本题题干与题图，响应和日志中无 Key，单独采纳解析保留手填答案。关闭 AI 后，手动收题和维护答案继续可用。
 

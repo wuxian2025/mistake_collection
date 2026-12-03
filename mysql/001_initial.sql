@@ -80,10 +80,3 @@ CREATE TABLE IF NOT EXISTS ai_providers (
   PRIMARY KEY (owner_id, id),
   FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_cs;
-
-CREATE TABLE IF NOT EXISTS ai_request_leases (
-  owner_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
-  lease_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  expires_at DATETIME NOT NULL,
-  FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB;

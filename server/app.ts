@@ -79,7 +79,8 @@ export function createApp(db: Pool, env: NodeJS.ProcessEnv, run?: Parameters<typ
         headers.set('Content-Type', 'image/jpeg')
         return new Response(new Uint8Array(bytes), { headers })
       }
-      if (path === '/api/ai' && method === 'POST') return reply(await ai(owner, await json(request)))
+      if (path === '/api/ai' && method === 'POST') return reply(await ai.act(owner, await json(request)))
+      if (path === '/api/ai/solve-draft' && method === 'POST') return reply(await ai.generateUnsaved(owner, request))
       return reply({ code: 'missing', message: '接口不存在。' }, 404)
     } catch (error) {
       if (error instanceof ApiError || error instanceof AiError) return reply({ code: error.code, message: error.message }, error.status)

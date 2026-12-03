@@ -47,7 +47,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-在 `.env` 中设置 `APP_DOMAIN`（只填域名，如 `mistakes.example.com`），并用两次 `openssl rand -hex 24` 分别生成 `MYSQL_ROOT_PASSWORD` 和 `MYSQL_PASSWORD`。如启用 AI，同时配置下节的两个变量。然后执行：
+在 `.env` 中设置 `APP_DOMAIN`（只填域名，如 `mistakes.example.com`），并用两次 `openssl rand -hex 24` 分别生成 `MYSQL_ROOT_PASSWORD` 和 `MYSQL_PASSWORD`。如启用 AI，同时配置下节的 AI 加密密钥。然后执行：
 
 ```sh
 docker compose up -d --build
@@ -88,9 +88,9 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ## AI 答案解析（可选）
 
 - `AI_KEY_ENCRYPTION_KEY`：用 `openssl rand -base64 32` 生成，保存在服务端，不进入 APK 或 Git。
-- `AI_ALLOWED_HOSTS`：逗号分隔的提供商域名白名单，如 `api.openai.com,api.example.com`。
+- `AI_ALLOWED_HOSTS`：可选。留空时可直接在设置里添加公网 HTTPS 提供商；如要只允许指定域名，填写逗号分隔的白名单（如 `api.openai.com,api.example.com`）。已有部署若配置了白名单，会继续按原名单限制。两种模式都拒绝内网地址和重定向。
 
-启用后，在应用「设置 → AI 设置」里填写 OpenAI 兼容的 Base URL、模型 ID 和 API Key，选择 Chat Completions 或 Responses。测试连接只发送内置样例。生成由服务端 Pi Agent 完成，只发送本题题干及题图，不发送答案、笔记或错因，草稿可只采用解析。未启用 AI 时，其他功能仍可用。
+启用后，在应用「设置 → AI 设置」里填写 OpenAI 兼容的 Base URL、模型 ID 和 API Key，选择 Chat Completions 或 Responses。文字和读图各有独立的内置样例。在「录入错题」页添加题干或题图后，选择提供商，再点「生成答案和解析」，即可一次生成并填入两栏。题干完整时可选择「仅用文字生成」。生成只向所选提供商发送本题题干以及本次使用的题图，用户核对、修改答案和解析后保存。编辑已保存的错题时仍可只采用解析。
 
 ## 验证
 

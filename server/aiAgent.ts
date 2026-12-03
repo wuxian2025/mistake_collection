@@ -3,6 +3,7 @@ import { streamSimple as chat } from '@earendil-works/pi-ai/api/openai-completio
 import { streamSimple as responses } from '@earendil-works/pi-ai/api/openai-responses'
 import type { ImageContent, Model } from '@earendil-works/pi-ai'
 import type { AiDraft, AiProviderInput } from '../src/lib/aiTypes.ts'
+import { aiGenerationTimeoutMs } from '../src/lib/aiTypes.ts'
 import { AiError, pinnedTransport } from './aiTransport.ts'
 
 function invalidDraft() {
@@ -37,11 +38,15 @@ function upstreamError(status: number) {
 }
 
 export async function generateDraft(provider: AiProviderInput, apiKey: string, body: string, image?: ImageContent,
-  transport = pinnedTransport, timeoutMs = 40_000): Promise<AiDraft> {
+  transport = pinnedTransport, timeoutMs = aiGenerationTimeoutMs): Promise<AiDraft> {
   const signal = AbortSignal.timeout(timeoutMs)
   const endpoint = `${provider.baseUrl}/${provider.protocol === 'chat' ? 'chat/completions' : 'responses'}`
+  let receivedHeaders = false
+  const timeout = () => new AiError(504, 'provider_timeout', receivedHeaders
+    ? 'AI 提供商响应超时，未返回完整结果。请重试或换用其他模型。'
+    : '等待 AI 提供商响应超时。请重试或换用其他提供商。')
   const connection = await transport(endpoint, signal).catch((error) => {
-    if (signal.aborted) throw new AiError(504, 'provider_timeout', 'AI 调用超时，请稍后重试。')
+    if (signal.aborted) throw timeout()
     throw error
   })
   let error: AiError | undefined
@@ -49,7 +54,12 @@ export async function generateDraft(provider: AiProviderInput, apiKey: string, b
   const fetcher: typeof fetch = async (input, init) => {
     if (sent) throw new Error('Only one provider request per draft.')
     sent = true
-    const response = await connection.fetcher(input, init)
+    const response = await connection.fetcher(input, init).catch((cause: unknown) => {
+      if (signal.aborted) throw cause
+      error = cause instanceof AiError ? cause : new AiError(502, 'provider_connection', '连接 AI 提供商失败。请检查错题本服务器的网络或代理设置。')
+      throw error
+    })
+    receivedHeaders = true
     if (response.status >= 300 && response.status < 400) error = new AiError(502, 'redirect', '提供商返回了重定向。请直接填写最终 API 地址。')
     else if (!response.ok) error = upstreamError(response.status)
     else if (!/^text\/event-stream(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {
@@ -61,13 +71,25 @@ export async function generateDraft(provider: AiProviderInput, apiKey: string, b
     }
     if (!response.body) throw invalidDraft()
     let bytes = 0
-    const bounded = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        bytes += chunk.byteLength
-        if (bytes > 1_048_576) { error = invalidDraft(); controller.error(error) }
-        else controller.enqueue(chunk)
+    const reader = response.body.getReader()
+    const bounded = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        let next: ReadableStreamReadResult<Uint8Array>
+        try { next = await reader.read() } catch {
+          error = new AiError(502, 'provider_connection', 'AI 提供商的响应中途断开。请重试或换用其他提供商。')
+          controller.error(error)
+          return
+        }
+        if (next.done) { controller.close(); return }
+        bytes += next.value.byteLength
+        if (bytes > 1_048_576) {
+          error = invalidDraft()
+          controller.error(error)
+          void reader.cancel().catch(() => undefined)
+        } else controller.enqueue(next.value)
       },
-    }))
+      cancel: () => reader.cancel(),
+    })
     return new Response(bounded, { status: response.status, headers: response.headers })
   }
   const model: Model<'openai-completions' | 'openai-responses'> = {
@@ -91,7 +113,7 @@ export async function generateDraft(provider: AiProviderInput, apiKey: string, b
   })
   try {
     await agent.prompt(body, image ? [image] : undefined)
-    if (signal.aborted) throw new AiError(504, 'provider_timeout', 'AI 调用超时，请稍后重试。')
+    if (signal.aborted) throw timeout()
     if (error) throw error
     const final = agent.state.messages.at(-1)
     if (!final || final.role !== 'assistant' || (final.stopReason !== 'stop' && final.stopReason !== 'length')) throw invalidDraft()

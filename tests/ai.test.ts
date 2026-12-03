@@ -30,7 +30,7 @@ for (const protocol of ['chat', 'responses'] as const) {
       assert.equal(payload.tools, undefined)
       const serialized = JSON.stringify(payload)
       assert.ok(serialized.includes('2x + 3 = 11'))
-      assert.equal(serialized.includes('data:image/png;base64,'), !!image)
+      assert.equal(serialized.includes('data:image/jpeg;base64,'), !!image)
     })
   }
 }
@@ -55,6 +55,21 @@ test('provider errors are bounded, do not expose upstream content, and do not re
     })
     assert.equal(requests, 1)
   }
+  let networkAttempts = 0
+  const disconnected = mockTransport(async () => {
+    networkAttempts++
+    throw new TypeError('fetch failed', { cause: Object.assign(new Error(key), { code: 'ECONNRESET' }) })
+  })
+  await assert.rejects(generateDraft(provider, key, '题干', undefined, disconnected), (error) => {
+    return error instanceof AiError && error.code === 'provider_connection' && !error.message.includes(key)
+  })
+  assert.equal(networkAttempts, 1)
+  const interrupted = mockTransport(() => new Response(new ReadableStream({
+    start(controller) { controller.error(new Error(key)) },
+  }), { headers: { 'Content-Type': 'text/event-stream' } }))
+  await assert.rejects(generateDraft(provider, key, '题干', undefined, interrupted), (error) => {
+    return error instanceof AiError && error.code === 'provider_connection' && !error.message.includes(key)
+  })
   const oversized = mockTransport(() => new Response('x'.repeat(1_048_577), { headers: { 'Content-Type': 'text/event-stream' } }))
   await assert.rejects(generateDraft(provider, key, '题干', undefined, oversized), { code: 'invalid_output' })
   const timeout = mockTransport(async (_, signal) => {
@@ -75,11 +90,14 @@ test('draft validation rejects missing content and echoed keys and supports inco
   assert.throws(() => parseDraft('no JSON', key), { code: 'invalid_output' })
 })
 
-test('provider policy requires HTTPS, an exact allowed host, and globally routable addresses', () => {
+test('provider policy requires public HTTPS and only restricts domains when the allowlist is set', () => {
+  assert.equal(providerUrl('https://custom.example.net/v1/', ''), 'https://custom.example.net/v1')
+  assert.equal(providerUrl('https://other.example.com/v1', '  '), 'https://other.example.com/v1')
   assert.equal(providerUrl('https://API.Example.com/v1/', 'api.example.com'), 'https://api.example.com/v1')
-  assert.throws(() => providerUrl('http://api.example.com/v1', 'api.example.com'), { code: 'host' })
   assert.throws(() => providerUrl('https://other.example.com/v1', 'api.example.com'), { code: 'host' })
-  assert.throws(() => providerUrl('https://api.example.com:9000/v1', 'api.example.com'), { code: 'host' })
+  for (const url of ['http://api.example.com/v1', 'https://api.example.com:9000/v1', 'https://127.0.0.1/v1', 'https://localhost/v1']) {
+    assert.throws(() => providerUrl(url, ''), { code: 'host' })
+  }
   for (const address of ['127.0.0.1', '10.0.0.9', '192.168.1.1', '169.254.1.2', '100.64.0.1', '0.0.0.0', '::1', 'fd25::1', 'fe80::1', '::ffff:127.0.0.1']) {
     assert.equal(isPublicAddress(address), false, address)
   }

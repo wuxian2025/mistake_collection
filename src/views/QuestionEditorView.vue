@@ -31,13 +31,15 @@ const restored = shallowRef<{ slot: ImageSlot; image: Blob }>()
 const loading = ref(editing)
 const missing = ref(false)
 const saving = ref(false)
+const generating = ref(false)
 const saved = ref(false)
 const error = ref('')
 const loadError = ref('')
 const stale = ref(false)
 const comparison = shallowRef<Question | null>()
 const questionChanged = computed(() => fields.body !== base.value?.body || fields.question_image_path !== base.value?.question_image_path || !!images.question)
-const locked = computed(() => saving.value || !!pendingWrite.value)
+const filling = computed(() => !editing && generating.value)
+const locked = computed(() => saving.value || !!pendingWrite.value || filling.value)
 const dirty = computed(() => Object.keys(images).length > 0 ||
   tagsInput.value !== (base.value?.tags ?? []).join('，') || JSON.stringify(fields) !== JSON.stringify(questionFields(base.value ?? undefined)))
 
@@ -93,7 +95,7 @@ function pasteQuestion(event: ClipboardEvent) {
 }
 
 async function save() {
-  if (saving.value || stale.value || saved.value) return
+  if (saving.value || filling.value || stale.value || saved.value) return
   if (!fields.body.trim() && !fields.question_image_path && !images.question) {
     error.value = '请填写文字题干，或添加一张题图。'
     return
@@ -200,8 +202,8 @@ const solutionFields: { text: TextEditorField; name: string; slot: 'answer' | 'e
         </label>
         <label>我的笔记<textarea v-model="fields.note" rows="4" placeholder="记录知识点、另一种解法，或下次要检查的步骤" /></label>
       </fieldset>
-      <AiDraftPanel v-if="base" :id="id" :revision="base.revision" :changed="questionChanged"
-        :disabled="locked || stale" :has-body="!!base.body.trim()" :answer="fields.answer_text" :explanation="fields.explanation_text" @adopt="adoptDraft" />
+      <AiDraftPanel v-model:busy="generating" :saved="base ?? undefined" :body="fields.body" :image="images.question"
+        :changed="editing && questionChanged" :disabled="locked || stale" :answer="fields.answer_text" :explanation="fields.explanation_text" @adopt="adoptDraft" />
       <fieldset v-for="item in solutionFields" :key="item.slot" class="panel form-stack" :disabled="locked">
         <legend class="visually-hidden">{{ item.name }}</legend>
         <h2>{{ item.name }} <span v-if="fields[`${item.slot}_ai`]" class="badge complete">AI 辅助</span></h2>
@@ -231,7 +233,7 @@ const solutionFields: { text: TextEditorField; name: string; slot: 'answer' | 'e
           </div>
         </div>
         <div class="row end">
-          <button class="button primary" type="submit" :disabled="saving || stale || saved">
+          <button class="button primary" type="submit" :disabled="saving || filling || stale || saved">
             {{ saving ? '正在保存…' : pendingWrite ? '确认保存结果' : '保存错题' }}
           </button>
         </div>
