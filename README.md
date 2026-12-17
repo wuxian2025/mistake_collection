@@ -42,7 +42,7 @@ npm start
 
 ## 部署到自己的云服务器
 
-准备一台装有 Docker Compose 的服务器和一个指向它的域名。安全组开放 **80/443**，不开放 MySQL 端口。Caddy 负责 HTTPS，Node.js 同时提供网页与 API，MySQL 用专用数据卷持久化，且不接入网络。
+准备一台装有 Docker Compose 的服务器。当前配置通过 HTTP 提供服务，安全组只开放 **80**，不开放 MySQL 端口。Caddy 转发网页与 API，MySQL 用专用数据卷持久化，且不接入网络。HTTP 不加密，会明文传输登录密码、会话令牌和错题数据；仅限临时测试账号与非敏感数据。正式使用前应部署 HTTPS。
 
 ```sh
 cp .env.example .env
@@ -60,7 +60,7 @@ printf '%s' "$ACCOUNT_PASSWORD" | docker compose exec -T app npm run user:add --
 unset ACCOUNT_PASSWORD
 ```
 
-打开 `https://你的域名/`。MySQL 的初始化脚本只在数据卷为空时运行。更新代码后用 `docker compose up -d --build` 重建服务，**不要用 `docker compose down -v` 更新**，它会删掉数据卷。
+打开 `http://你的服务器IP/`（例如 `http://39.106.28.18/`）。MySQL 的初始化脚本只在数据卷为空时运行。更新代码后用 `docker compose up -d --build` 重建服务，**不要用 `docker compose down -v` 更新**，它会删掉数据卷。
 
 定期备份 MySQL（包含图片）：
 
@@ -79,7 +79,7 @@ docker compose exec -T db sh -c 'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec m
 需要 JDK 21 和 Android SDK Platform 37（`platforms;android-37.0`），设置 `ANDROID_HOME`。
 
 ```sh
-VITE_API_URL=https://mistakes.example.com npm run build   # 改成已部署的 HTTPS 网址
+VITE_API_URL=https://mistakes.example.com npm run build   # 正式部署使用 HTTPS 地址
 npx cap sync android
 (cd android && ./gradlew assembleDebug)
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
@@ -105,6 +105,6 @@ npm run build
 MYSQL_TEST_URL='mysql://账号:密码@127.0.0.1:端口/独立数据库_test?allowPublicKeyRetrieval=true' npm run test:integration
 ```
 
-集成测试只接受回环地址和名称以 `_test` 结尾的专用数据库，建立并清理自己的临时账号。覆盖登录、修改密码、跨账号隔离、分类、图片与题目原子保存、复习规则、评分冲突和模拟 AI 接口。公网 HTTPS、安卓真机跨网络和真实 AI 提供商需部署后验收。
+集成测试只接受回环地址和名称以 `_test` 结尾的专用数据库，建立并清理自己的临时账号。覆盖登录、修改密码、跨账号隔离、分类、图片与题目原子保存、复习规则、评分冲突和模拟 AI 接口。公网访问、HTTPS、安卓真机跨网络和真实 AI 提供商需部署后验收。
 
-MySQL 8.4 LTS 已在本地验证：桌面网页和 Android 模拟器共享账号、图片、笔记和复习进度；Compose 跑通本地 HTTPS 的网页、登录与 API，数据库未开放网络端口。
+MySQL 8.4 LTS 已在本地验证：桌面网页和 Android 模拟器共享账号、图片、笔记和复习进度；Compose 跑通网页、登录与 API，数据库未开放网络端口。

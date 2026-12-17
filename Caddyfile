@@ -1,4 +1,4 @@
-{$APP_DOMAIN} {
+http://{$APP_DOMAIN} {
     request_body {
         max_size 17MiB
     }

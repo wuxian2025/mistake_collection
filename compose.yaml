@@ -25,7 +25,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: mysql://mistake:${MYSQL_PASSWORD}@localhost/mistake_collection?socketPath=%2Fvar%2Frun%2Fmysqld%2Fmysqld.sock
-      PUBLIC_ORIGIN: https://${APP_DOMAIN:-localhost}
+      PUBLIC_ORIGIN: http://${APP_DOMAIN:-localhost}
       AI_KEY_ENCRYPTION_KEY: ${AI_KEY_ENCRYPTION_KEY:-}
       AI_ALLOWED_HOSTS: ${AI_ALLOWED_HOSTS:-}
     volumes:
@@ -39,7 +39,6 @@ services:
       APP_DOMAIN: ${APP_DOMAIN:-localhost}
     ports:
       - '80:80'
-      - '443:443'
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
