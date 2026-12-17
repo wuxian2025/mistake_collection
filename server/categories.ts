@@ -36,7 +36,7 @@ export async function changeCategory(db: Pool, owner: string, input: Record<stri
           trail.add(current)
           current = categories.get(current) ?? null
         }
-        if (trail.size > 3) invalid('移动或新增后最多只能有三级分类。')
+        if (trail.size > 4) invalid('移动或新增后最多只能有四级分类。')
       }
       if (target) await execute(conn, 'UPDATE categories SET parent_id = ?, name = ? WHERE owner_id = ? AND id = ?', parent, label, owner, target)
       else await execute(conn, 'INSERT INTO categories (owner_id, id, parent_id, name) VALUES (?, ?, ?, ?)', owner, key, parent, label)

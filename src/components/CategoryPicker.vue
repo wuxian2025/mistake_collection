@@ -5,7 +5,7 @@ import type { Category } from '../lib/categories.ts'
 
 const props = withDefaults(defineProps<{
   categories: Category[]; empty?: string; maxDepth?: number
-}>(), { empty: '未分类', maxDepth: 3 })
+}>(), { empty: '未分类', maxDepth: 4 })
 const selected = defineModel<string | null>({ required: true })
 const levels = computed(() => {
   const trail = categoryTrail(props.categories, selected.value)
@@ -19,7 +19,7 @@ const levels = computed(() => {
 <template>
   <div class="category-picker">
     <label v-for="(level, index) in levels" :key="level.parent ?? 'root'">
-      {{ ['一级分类', '二级分类', '三级分类'][index] }}
+      {{ ['一级分类', '二级分类', '三级分类', '四级分类'][index] }}
       <select :value="level.value ?? ''" @change="selected = ($event.target as HTMLSelectElement).value || level.parent">
         <option v-if="index === 0 && level.value && !level.options.some(item => item.id === level.value)" :value="level.value" disabled>原分类不可用</option>
         <option value="">{{ index === 0 ? empty : '停留在上一级' }}</option>

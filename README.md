@@ -30,7 +30,7 @@ unset MYSQL_ROOT_PASSWORD MYSQL_PASSWORD
 
 ```sh
 npm run db:init
-printf '为测试账号输入密码（至少 12 字符）：'
+printf '为测试账号输入密码（至少 7 位，且包含英文字母和数字）：'
 read -rs ACCOUNT_PASSWORD; printf '\n'
 printf '%s' "$ACCOUNT_PASSWORD" | npm run user:add -- tester@example.com
 unset ACCOUNT_PASSWORD
@@ -54,7 +54,7 @@ chmod 600 .env
 ```sh
 docker compose up -d --build
 docker compose ps
-printf '为使用者输入密码（至少 12 字符）：'
+printf '为使用者输入密码（至少 7 位，且包含英文字母和数字）：'
 read -rs ACCOUNT_PASSWORD; printf '\n'
 printf '%s' "$ACCOUNT_PASSWORD" | docker compose exec -T app npm run user:add -- user@example.com
 unset ACCOUNT_PASSWORD

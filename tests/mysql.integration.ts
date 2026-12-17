@@ -274,7 +274,9 @@ test('MySQL API: account isolation, category tree, atomic images, review, and Pi
     const newPassword = ` ${randomUUID()} `
     const change = { currentPassword: password, newPassword }
     await call('/auth/password', '', change, 401)
-    await call('/auth/password', web, { ...change, newPassword: 'too-short' }, 400)
+    await call('/auth/password', web, { ...change, newPassword: 'short1' }, 400)
+    await call('/auth/password', web, { ...change, newPassword: 'letters-only' }, 400)
+    await call('/auth/password', web, { ...change, newPassword: '12345678' }, 400)
     await call('/auth/password', web, { ...change, newPassword: password }, 400)
     assert.equal((await call('/auth/password', web, { ...change, currentPassword: 'wrong' }, 403)).code, 'current_password')
     assert.equal((await call('/auth/session', web)).id, account.id)

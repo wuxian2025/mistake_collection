@@ -70,7 +70,7 @@ onMounted(refresh)
       <p v-if="!ready && busy" role="status">正在加载分类…</p>
       <div v-if="ready" class="panel form-stack">
         <h2>已有分类</h2>
-        <p v-if="!categories.length" class="muted">还没有分类，可以先创建一个一级分类。</p>
+        <p v-if="!categories.length" class="muted">最多支持四级分类，可以先创建一个一级分类。</p>
         <ul v-else class="category-tree category-manage">
           <li v-for="item in categories" :key="item.id">
             <button class="button quiet" type="button" :disabled="busy" :aria-pressed="target === item.id" @click="edit(item)">
@@ -89,7 +89,7 @@ onMounted(refresh)
           <label>分类名称<input v-model="label" maxlength="60" required /></label>
           <div class="form-stack">
             <strong>上级分类</strong>
-            <CategoryPicker v-model="parent" :categories="parentOptions" :max-depth="2" empty="无上级（一级分类）" />
+            <CategoryPicker v-model="parent" :categories="parentOptions" :max-depth="3" empty="无上级（一级分类）" />
           </div>
           <div class="row end wrap">
             <button v-if="target" class="button quiet danger" type="button" @click="submit(true)">删除分类</button>

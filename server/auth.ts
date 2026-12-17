@@ -21,7 +21,8 @@ function normalizedEmail(input: string) {
 }
 
 function checkedPassword(value: unknown) {
-  if (typeof value !== 'string' || value.length < 12 || value.length > 256) invalid('密码长度须为 12 到 256 个字符。')
+  if (typeof value !== 'string' || value.length < 7 || value.length > 256) invalid('密码长度须为 7 到 256 个字符。')
+  if (!/[A-Za-z]/.test(value) || !/[0-9]/.test(value)) invalid('密码须至少包含一个英文字母和一个数字。')
   return value
 }
 

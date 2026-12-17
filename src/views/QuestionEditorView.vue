@@ -11,12 +11,13 @@ import { imageColumn, parseTags, questionFields } from '../lib/questionModel.ts'
 import type { ImageSlot, Question } from '../lib/questionModel.ts'
 import { mediaBlob, onAndroid, restoredImage } from '../lib/questionImages.ts'
 import { errorText, getQuestion, MissingCategory, prepareWrite, saveQuestion, StaleQuestion, UnconfirmedSave } from '../lib/questions.ts'
+import { uuid } from '../lib/uuid.ts'
 import type { NewImages, QuestionWrite } from '../lib/questions.ts'
 
 const route = useRoute()
 const router = useRouter()
 const editing = route.name === 'edit'
-const id = editing ? String(route.params.id) : crypto.randomUUID()
+const id = editing ? String(route.params.id) : uuid()
 const owner = session.value!.user.id
 const path = route.path
 const base = shallowRef<Question | null>(null)

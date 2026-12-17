@@ -1,6 +1,7 @@
 import { ApiRequestError, postJson } from './api.ts'
 import { assertAccount, authed, authJson } from './auth.ts'
 import { imageColumn, imageSlots, matchesWrite } from './questionModel.ts'
+import { uuid } from './uuid.ts'
 import type { ImageSlot, Question, QuestionCard, QuestionFields, QuestionPrompt, QuestionStatus, ReviewProgress } from './questionModel.ts'
 
 export const pageSize = 30
@@ -73,7 +74,7 @@ export function prepareWrite(owner: string, id: string, base: Question | null, f
   assertAccount(owner)
   const copy = { ...fields, tags: [...fields.tags] }
   for (const slot of imageSlots) {
-    if (images[slot]) copy[imageColumn(slot)] = `${owner}/${id}/${slot}/${crypto.randomUUID()}.jpg`
+    if (images[slot]) copy[imageColumn(slot)] = `${owner}/${id}/${slot}/${uuid()}.jpg`
   }
   return { owner, id, base, fields: copy, images: { ...images }, attempted: false }
 }

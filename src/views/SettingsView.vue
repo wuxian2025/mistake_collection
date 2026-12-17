@@ -42,11 +42,11 @@ async function save() {
     </div>
     <form class="panel form-stack" @submit.prevent="save">
       <h2>修改密码</h2>
-      <p class="muted small">新密码须为 12 到 256 个字符。修改后，其他设备需要重新登录。</p>
+      <p class="muted small">新密码须为 7 到 256 个字符，且至少包含一个英文字母和一个数字。修改后，其他设备需要重新登录。</p>
       <input type="hidden" name="username" autocomplete="username" :value="session?.user.email" />
       <label>当前密码<input v-model="current" name="current-password" type="password" autocomplete="current-password" required maxlength="256" :readonly="busy" /></label>
-      <label>新密码<input v-model="password" name="new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="256" :readonly="busy" /></label>
-      <label>确认新密码<input v-model="confirmation" name="confirm-password" type="password" autocomplete="new-password" required minlength="12" maxlength="256" :readonly="busy" /></label>
+      <label>新密码<input v-model="password" name="new-password" type="password" autocomplete="new-password" required minlength="7" maxlength="256" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{7,256}" title="密码须至少包含一个英文字母和一个数字" :readonly="busy" /></label>
+      <label>确认新密码<input v-model="confirmation" name="confirm-password" type="password" autocomplete="new-password" required minlength="7" maxlength="256" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{7,256}" title="密码须至少包含一个英文字母和一个数字" :readonly="busy" /></label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-if="saved" class="notice" role="status">密码已修改。</p>
       <div class="row end"><button class="button primary" type="submit" :disabled="busy">{{ busy ? '修改中…' : '修改密码' }}</button></div>
