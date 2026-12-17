@@ -1,6 +1,10 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { authReady, session } from './lib/auth.ts'
 
+export function loginDestination(next: unknown) {
+  return typeof next === 'string' && /^(?:\/questions(?:\/|$)|\/settings(?:\/ai)?$)/.test(next) ? next : '/questions'
+}
+
 export const router = createRouter({
   history: createWebHashHistory(),
   scrollBehavior: () => ({ top: 0 }),
@@ -14,6 +18,7 @@ export const router = createRouter({
     { path: '/questions/new', name: 'new', component: () => import('./views/QuestionEditorView.vue') },
     { path: '/questions/:id', name: 'question', component: () => import('./views/QuestionDetailView.vue') },
     { path: '/questions/:id/edit', name: 'edit', component: () => import('./views/QuestionEditorView.vue') },
+    { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue') },
     { path: '/settings/ai', name: 'ai-settings', component: () => import('./views/AiSettingsView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/questions' },
   ],
@@ -22,9 +27,5 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   await authReady
   if (!session.value && to.name !== 'login') return { name: 'login', query: { next: to.fullPath } }
-  if (session.value && to.name === 'login') {
-    const next = to.query.next
-    if (typeof next === 'string' && (/^(?:\/questions(?:\/|$)|\/settings\/ai$)/).test(next)) return next
-    return { name: 'questions' }
-  }
+  if (session.value && to.name === 'login') return loginDestination(to.query.next)
 })

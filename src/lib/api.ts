@@ -5,7 +5,9 @@ const configured = (import.meta.env.VITE_API_URL as string | undefined)?.trim().
 const validOrigin = (value: string) => {
   try {
     const url = new URL(value)
-    return url.origin === value && (url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === '127.0.0.1'))
+    // Android limits cleartext to the debug build's network security allowlist.
+    return url.origin === value && (url.protocol === 'https:' || value === 'http://39.106.28.18'
+      || (url.protocol === 'http:' && url.hostname === '127.0.0.1'))
   } catch { return false }
 }
 export const apiReady = !native || validOrigin(configured)

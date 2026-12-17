@@ -46,6 +46,12 @@ export async function signIn(email: string, password: string) {
   update(await readJson<Session>(await apiRequest('/auth/login', postJson({ email, password }))))
 }
 
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const token = session.value?.access_token
+  const next = await authJson<Session>('/auth/password', postJson({ currentPassword, newPassword }))
+  if (session.value?.access_token === token) update(next)
+}
+
 export async function signOut() {
   const token = session.value?.access_token
   if (!token) return

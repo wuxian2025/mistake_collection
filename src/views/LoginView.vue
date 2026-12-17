@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { apiReady } from '../lib/api.ts'
 import { signIn as login } from '../lib/auth.ts'
 import { errorText } from '../lib/questions.ts'
+import { loginDestination } from '../router.ts'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,8 +19,7 @@ async function signIn() {
   try {
     await login(email.value.trim(), password.value)
     password.value = ''
-    const next = route.query.next
-    await router.replace(typeof next === 'string' && (/^(?:\/questions(?:\/|$)|\/settings\/ai$)/).test(next) ? next : '/questions')
+    await router.replace(loginDestination(route.query.next))
   } catch (failure) {
     error.value = errorText(failure)
   } finally {

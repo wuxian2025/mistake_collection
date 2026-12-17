@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import type { Pool } from 'mysql2/promise'
 import { aiActions } from './ai.ts'
 import { AiError } from './aiTransport.ts'
-import { currentUser, loginHandler, requestToken } from './auth.ts'
+import { currentUser, loginHandler, passwordChangeHandler, requestToken } from './auth.ts'
 import { changeCategory, listCategories } from './categories.ts'
 import { ApiError, execute, mysqlCode } from './db.ts'
 import { id, json, revision } from './input.ts'
@@ -29,6 +29,7 @@ async function staticFile(path: string, method: string) {
 
 export function createApp(db: Pool, env: NodeJS.ProcessEnv, run?: Parameters<typeof aiActions>[2]) {
   const login = loginHandler(db)
+  const changePassword = passwordChangeHandler(db)
   const ai = aiActions(db, env, run)
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
@@ -52,6 +53,7 @@ export function createApp(db: Pool, env: NodeJS.ProcessEnv, run?: Parameters<typ
       }
       const token = requestToken(request)
       const user = await currentUser(db, token)
+      if (path === '/api/auth/password' && method === 'POST') return reply(await changePassword(user, token, await json(request)))
       const owner = user.id
       if (path === '/api/auth/session' && method === 'GET') return reply(user)
       if (path === '/api/auth/session' && method === 'DELETE') {

@@ -2,6 +2,8 @@
 
 网页和 Android 共用同一套 Vue 界面，访问同一个 Node.js API。MySQL 保存账号、题目、图片、分类、标签、笔记、复习进度及加密的 AI 设置。网页和 APK 都不直接连接数据库。
 
+登录后可在「设置 → 修改密码」输入当前密码和新密码。修改成功后，当前设备保持登录，其他设备需用新密码重新登录。
+
 - [产品需求](PRD.md)
 - [执行计划](IMPLEMENTATION_PLAN.md)
 
@@ -85,6 +87,8 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 本地联调改用 `VITE_API_URL=http://127.0.0.1:5175 npm run build`，并执行 `adb reverse tcp:5175 tcp:5175`。APK 里只包含服务网址，没有数据库或 AI 密钥。
 
+针对 `39.106.28.18` 的临时联调可用 `VITE_API_URL=http://39.106.28.18 npm run build` 后按上面步骤构建 Debug APK，不需要 `adb reverse`。HTTP 不加密，只用临时账号和测试数据；Release APK 仍要求 HTTPS。
+
 ## AI 答案解析（可选）
 
 - `AI_KEY_ENCRYPTION_KEY`：用 `openssl rand -base64 32` 生成，保存在服务端，不进入 APK 或 Git。
@@ -101,6 +105,6 @@ npm run build
 MYSQL_TEST_URL='mysql://账号:密码@127.0.0.1:端口/独立数据库_test?allowPublicKeyRetrieval=true' npm run test:integration
 ```
 
-集成测试只接受回环地址和名称以 `_test` 结尾的专用数据库，建立并清理自己的临时账号。覆盖登录、跨账号隔离、分类、图片与题目原子保存、复习规则、评分冲突和模拟 AI 接口。公网 HTTPS、安卓真机跨网络和真实 AI 提供商需部署后验收。
+集成测试只接受回环地址和名称以 `_test` 结尾的专用数据库，建立并清理自己的临时账号。覆盖登录、修改密码、跨账号隔离、分类、图片与题目原子保存、复习规则、评分冲突和模拟 AI 接口。公网 HTTPS、安卓真机跨网络和真实 AI 提供商需部署后验收。
 
 MySQL 8.4 LTS 已在本地验证：桌面网页和 Android 模拟器共享账号、图片、笔记和复习进度；Compose 跑通本地 HTTPS 的网页、登录与 API，数据库未开放网络端口。

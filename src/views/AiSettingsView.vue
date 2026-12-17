@@ -79,7 +79,7 @@ onMounted(() => { if (aiReachable) void action('读取中…', refresh) })
 
 <template>
   <section class="form-stack">
-    <div><RouterLink class="back-link" :to="{ name: 'questions' }">← 全部错题</RouterLink><h1>AI 设置</h1></div>
+    <div><RouterLink class="back-link" :to="{ name: 'settings' }">← 设置</RouterLink><h1>AI 设置</h1></div>
     <p class="muted">填写 OpenAI 兼容 API 的配置。录入错题时可以选择默认提供商或手动切换。</p>
     <p v-if="!aiReachable" class="notice">当前 Android 版本尚未配置 AI 接口。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
