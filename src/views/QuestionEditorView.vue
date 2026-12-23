@@ -10,7 +10,7 @@ import type { Category } from '../lib/categories.ts'
 import { imageColumn, parseTags, questionFields } from '../lib/questionModel.ts'
 import type { ImageSlot, Question } from '../lib/questionModel.ts'
 import { mediaBlob, onAndroid, restoredImage } from '../lib/questionImages.ts'
-import { errorText, getQuestion, MissingCategory, prepareWrite, saveQuestion, StaleQuestion, UnconfirmedSave } from '../lib/questions.ts'
+import { errorText, getQuestion, listQuestionTags, MissingCategory, prepareWrite, saveQuestion, StaleQuestion, UnconfirmedSave } from '../lib/questions.ts'
 import { uuid } from '../lib/uuid.ts'
 import type { NewImages, QuestionWrite } from '../lib/questions.ts'
 
@@ -26,6 +26,14 @@ const categories = ref<Category[]>([])
 const categoriesReady = ref(false)
 const categoryError = ref('')
 const tagsInput = ref('')
+const existingTags = ref<string[]>([])
+const tagSuggestions = computed(() => {
+  const parts = tagsInput.value.split(/[,，、]/)
+  const query = (parts.pop() ?? '').trim().toLocaleLowerCase()
+  const selected = new Set(parseTags(tagsInput.value))
+  if (selected.size >= 20) return []
+  return existingTags.value.filter((tag) => !selected.has(tag) && tag.toLocaleLowerCase().includes(query)).slice(0, 8)
+})
 const images = reactive<NewImages>({})
 const pendingWrite = shallowRef<QuestionWrite>()
 const restored = shallowRef<{ slot: ImageSlot; image: Blob }>()
@@ -43,6 +51,16 @@ const filling = computed(() => !editing && generating.value)
 const locked = computed(() => saving.value || !!pendingWrite.value || filling.value)
 const dirty = computed(() => Object.keys(images).length > 0 ||
   tagsInput.value !== (base.value?.tags ?? []).join('，') || JSON.stringify(fields) !== JSON.stringify(questionFields(base.value ?? undefined)))
+
+async function loadExistingTags() {
+  try { existingTags.value = await listQuestionTags() } catch { /* Existing tags are an optional convenience. */ }
+}
+
+function selectTag(tag: string) {
+  const parts = tagsInput.value.split(/[,，、]/)
+  parts.pop()
+  tagsInput.value = [...parts.map((part) => part.trim()).filter(Boolean), tag, ''].join('，')
+}
 
 async function loadCategories() {
   categoryError.value = ''
@@ -86,13 +104,16 @@ function removeImage(slot: ImageSlot) {
   delete images[slot]
   fields[imageColumn(slot)] = null
 }
-function pasteQuestion(event: ClipboardEvent) {
+function pasteImage(event: ClipboardEvent) {
   if (event.defaultPrevented || locked.value) return
   const item = Array.from(event.clipboardData?.items ?? []).find((item) => item.type.startsWith('image/'))
   const image = item?.getAsFile()
   if (!image) return
   event.preventDefault()
-  restored.value = { slot: 'question', image }
+  const target = event.target
+  const focusedSlot = target instanceof HTMLTextAreaElement ? target.dataset.pasteImageSlot : undefined
+  const slot: ImageSlot = focusedSlot === 'answer' || focusedSlot === 'explanation' ? focusedSlot : 'question'
+  restored.value = { slot, image }
 }
 
 async function save() {
@@ -150,6 +171,7 @@ onBeforeRouteLeave(() => {
 onMounted(() => {
   void load()
   void loadCategories()
+  void loadExistingTags()
   window.addEventListener('beforeunload', beforeUnload)
 })
 onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
@@ -177,7 +199,7 @@ const solutionFields: { text: TextEditorField; name: string; slot: 'answer' | 'e
       <p :class="{ error: loadError }">{{ loadError || '这道错题已删除或不可查看。' }}</p>
       <button v-if="loadError" class="button secondary" type="button" @click="load">重试</button>
     </div>
-    <form v-else class="form-stack" @submit.prevent="save" @paste="pasteQuestion">
+    <form v-else class="form-stack" @submit.prevent="save" @paste="pasteImage">
       <fieldset class="panel form-stack" :disabled="locked">
         <legend class="visually-hidden">题目</legend>
         <h2>题目</h2>
@@ -201,6 +223,10 @@ const solutionFields: { text: TextEditorField; name: string; slot: 'answer' | 'e
         <label>标签 <span class="muted small">用逗号分隔，最多 20 个</span>
           <input v-model="tagsInput" placeholder="如：易错、期末复习" />
         </label>
+        <div v-if="tagSuggestions.length" class="row wrap tag-suggestions" aria-label="已有标签，可点击添加">
+          <span class="muted small">已有标签：</span>
+          <button v-for="tag in tagSuggestions" :key="tag" class="button quiet tag-option" type="button" @click="selectTag(tag)">#{{ tag }}</button>
+        </div>
         <label>我的笔记<textarea v-model="fields.note" rows="4" placeholder="记录知识点、另一种解法，或下次要检查的步骤" /></label>
       </fieldset>
       <AiDraftPanel v-model:busy="generating" :saved="base ?? undefined" :body="fields.body" :image="images.question"
@@ -208,7 +234,7 @@ const solutionFields: { text: TextEditorField; name: string; slot: 'answer' | 'e
       <fieldset v-for="item in solutionFields" :key="item.slot" class="panel form-stack" :disabled="locked">
         <legend class="visually-hidden">{{ item.name }}</legend>
         <h2>{{ item.name }} <span v-if="fields[`${item.slot}_ai`]" class="badge complete">AI 辅助</span></h2>
-        <textarea v-model="fields[item.text]" rows="3" :aria-label="item.name" @input="!($event.target as HTMLTextAreaElement).value.trim() && (fields[`${item.slot}_ai`] = false)" />
+        <textarea v-model="fields[item.text]" rows="3" :aria-label="item.name" :data-paste-image-slot="item.slot" @input="!($event.target as HTMLTextAreaElement).value.trim() && (fields[`${item.slot}_ai`] = false)" />
         <ImageInput :label="item.label" :path="fields[imageColumn(item.slot)]" :image="images[item.slot]"
           :restored="restored?.slot === item.slot ? restored.image : undefined" :target="{ route: path, owner, slot: item.slot }" :disabled="locked"
           @update="(blob) => images[item.slot] = blob" @remove="removeImage(item.slot)" @consumed="restored = undefined" />

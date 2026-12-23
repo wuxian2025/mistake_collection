@@ -149,3 +149,5 @@ select { max-width: 100%; min-width: 0; font: inherit; color: inherit; padding: 
   .category-choice, .category-toggle { min-height: 2.4rem; }
   .category-toggle { flex-basis: 2rem; }
 }
+.tag-suggestions { margin-top: -.55rem; }
+.tag-option { min-height: 2rem; padding: .2rem .5rem; border: 1px solid var(--line); border-radius: 2rem; }
